@@ -1,0 +1,10 @@
+:root{
+    --brand-blue: ;
+    --brand-gold: ;
+    --highlight-gold: ;
+    --higilight-blue: ;
+    --max-width: 1000px;
+}
+body{
+    max-width: var(--max-width);
+}
