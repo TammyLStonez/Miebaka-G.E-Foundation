@@ -2,69 +2,151 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <meta name="robots" content="noindex, nofollow">
-    <title>Gallery admin | Miebaka G.E Foundation</title>
+    <title>Admin panel | Miebaka G.E Foundation</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Figtree:wght@400..700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="style.css">
     <link rel="stylesheet" href="gallery.css">
 </head>
-<body>
-    <header class="site-header">
-        <a class="brand" href="index.html">
-            <img src="assets/IMG-20261202-WA0001.jpg" alt="Miebaka G.E Foundation logo">
-            <span>Miebaka G.E Foundation</span>
-        </a>
-        <nav class="site-nav"><a class="btn btn-glass btn-sm" href="gallery.html">View gallery</a></nav>
+<body class="admin-body">
+    <header class="admin-bar">
+        <div class="container bar-inner">
+            <div class="bar-left">
+                <div id="bar-default" class="bar-title">
+                    <span class="bar-badge">Admin</span>
+                    <h1>Admin panel</h1>
+                </div>
+                <div id="bar-select" class="bar-title" hidden>
+                    <button class="icon-btn" id="sel-exit" type="button" aria-label="Exit selection">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
+                    </button>
+                    <span class="sel-count" id="sel-count" role="status" aria-live="polite">Select photos</span>
+                </div>
+            </div>
+
+            <div class="bar-right">
+                <div id="acts-default" class="menu-wrap">
+                    <button class="icon-btn" id="menu-btn" type="button" aria-label="Open menu" aria-haspopup="menu" aria-expanded="false" aria-controls="menu">
+                        <svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg>
+                    </button>
+                    <div class="menu" id="menu" role="menu" hidden>
+                        <button type="button" role="menuitem" id="m-add" class="menu-cta">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+                            Add photos
+                        </button>
+                        <button type="button" role="menuitem" id="m-select">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="m8 12 3 3 5-6"/></svg>
+                            Select
+                        </button>
+                        <button type="button" role="menuitem" id="m-out">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg>
+                            Sign out
+                        </button>
+                    </div>
+                </div>
+
+                <div id="acts-select" class="select-actions" hidden>
+                    <button class="btn btn-glass btn-sm" id="sel-all" type="button">Select all</button>
+                    <button class="icon-btn icon-danger" id="trash-btn" type="button" aria-label="Delete selected photos" disabled>
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/></svg>
+                    </button>
+                </div>
+            </div>
+        </div>
     </header>
 
-    <main class="admin">
-        <div class="orbs" aria-hidden="true"><span class="orb orb--gold hero-orb-1"></span><span class="orb orb--blue hero-orb-2"></span></div>
+    <main class="admin-main" id="app" hidden>
         <div class="container">
-            <section id="login" hidden>
-                <h1>Admin sign in</h1>
-                <form class="panel" id="login-form">
-                    <div class="field"><label for="email">Email</label><input id="email" type="email" autocomplete="email" required></div>
-                    <div class="field"><label for="password">Password</label><input id="password" type="password" autocomplete="current-password" required></div>
-                    <button class="btn btn-gold" type="submit">Sign in</button>
-                    <p class="msg" id="login-msg" role="status"></p>
-                </form>
-            </section>
-
-            <section id="dash" hidden>
-                <h1>Gallery admin</h1>
-                <form class="panel" id="photo-form">
-                    <h2 id="form-title">Add a photo</h2>
-                    <input type="file" id="file" accept="image/*">
-                    <label class="btn btn-gold btn-huge" for="file" id="pick" tabindex="0" role="button">Upload your picture</label>
-                    <p class="picked" id="picked"></p>
-                    <img class="preview-thumb" id="thumb" alt="Selected photo preview">
-                    <div class="field" style="margin-top:1rem"><label for="title">Title</label><input id="title" required maxlength="80"></div>
-                    <div class="field"><label for="caption">Caption</label><textarea id="caption" rows="3" maxlength="400"></textarea></div>
-                    <div class="row">
-                        <div class="field"><label for="category">Category</label><input id="category" list="cats" value="General" required maxlength="30"><datalist id="cats"></datalist></div>
-                        <div class="field"><label for="date">Date</label><input id="date" type="date" required></div>
-                    </div>
-                    <div class="form-actions">
-                        <button class="btn btn-gold" type="submit" id="save">Publish photo</button>
-                        <button class="btn btn-glass" type="button" id="cancel" hidden>Cancel edit</button>
-                        <button class="btn btn-glass" type="button" id="signout">Sign out</button>
-                    </div>
-                    <p class="msg" id="msg" role="status"></p>
-                </form>
-
-                <div class="panel">
-                    <h2>Your photos</h2>
-                    <div class="manage" id="manage"></div>
-                </div>
-            </section>
+            <div id="sections"></div>
+            <p class="empty" id="empty" hidden>No photos yet. Tap the + button to add your first ones.</p>
         </div>
     </main>
 
+    <button class="fab" id="fab" type="button" aria-label="Add photos" hidden>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+    </button>
+
+    <p class="toast" id="toast" role="status" aria-live="polite"></p>
+
+    <!-- Upload dialog -->
+    <dialog class="upload-dialog" id="upload" aria-label="Upload photos">
+        <button class="btn btn-glass dlg-close" id="up-close" type="button" aria-label="Cancel upload">&times;</button>
+        <input type="file" id="file" accept="image/*" multiple hidden>
+
+        <section class="up-view up-pick" id="v-pick">
+            <button class="btn btn-gold btn-lg" id="pick-btn" type="button">Select image(s)</button>
+            <p class="up-note" id="pick-note" role="status"></p>
+        </section>
+
+        <section class="up-view up-review" id="v-review" hidden>
+            <h2 id="review-title">0 photos ready</h2>
+            <div class="thumbs" id="thumbs"></div>
+            <p class="up-note" id="review-note" role="status"></p>
+            <div class="up-actions">
+                <button class="btn btn-glass" id="add-more" type="button">Add more</button>
+                <button class="btn btn-gold" id="start-upload" type="button">Upload</button>
+            </div>
+        </section>
+
+        <section class="up-view up-progress" id="v-progress" hidden>
+            <div class="loader" aria-hidden="true">
+                <div class="orbit"><i></i><i></i></div>
+                <div class="loader-card">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="1.6"/><path d="m21 15-5-5L5 21"/></svg>
+                </div>
+            </div>
+            <p class="stage" id="stage" aria-live="polite">Getting your images ready</p>
+            <div class="meter" id="meter" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="meter-fill"></span></div>
+            <p class="pct" id="pct">0%</p>
+        </section>
+
+        <section class="up-view up-done" id="v-done" hidden>
+            <div class="done-badge" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>
+            </div>
+            <h2 id="done-title">Upload complete</h2>
+            <p id="done-sub"></p>
+            <div class="up-actions up-actions-center">
+                <button class="btn btn-glass" id="more" type="button">Upload More</button>
+                <button class="btn btn-gold" id="finish" type="button">I'm done</button>
+            </div>
+        </section>
+    </dialog>
+
+    <!-- Delete confirmation: step 1 asks, step 2 checks the admin password -->
+    <dialog class="confirm-dialog" id="confirm" aria-labelledby="cf-title">
+        <div class="warn-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/></svg>
+        </div>
+        <h2 id="cf-title">Delete photos?</h2>
+
+        <div id="cf-1">
+            <p class="cf-text">They will be removed from the public gallery for good. This can't be undone.</p>
+            <div class="pin-actions">
+                <button class="btn btn-glass btn-sm cf-cancel" type="button">Cancel</button>
+                <button class="btn btn-danger btn-sm" id="cf-yes" type="button">Yes, delete</button>
+            </div>
+        </div>
+
+        <form id="cf-2" novalidate hidden>
+            <p class="cf-text">Enter the admin password to confirm.</p>
+            <label class="sr-only" for="cf-pw">Admin password</label>
+            <input id="cf-pw" type="password" autocomplete="current-password" placeholder="Admin password">
+            <p class="pin-msg" id="cf-msg" role="status"></p>
+            <div class="pin-actions">
+                <button class="btn btn-glass btn-sm cf-cancel" type="button">Cancel</button>
+                <button class="btn btn-danger btn-sm" id="cf-go" type="submit">Delete</button>
+            </div>
+        </form>
+    </dialog>
+
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
     <script src="supabase-config.js"></script>
+    <script src="photo-viewer.js"></script>
+    <script src="pin-gate.js"></script>
     <script src="admin.js"></script>
 </body>
 </html>

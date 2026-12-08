@@ -31,6 +31,10 @@
         <section class="page-top">
             <div class="orbs" aria-hidden="true"><span class="orb orb--gold hero-orb-1"></span></div>
             <div class="container">
+                <a class="back-link" href="index.html">
+                    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="m12 19-7-7 7-7"/></svg>
+                    Go back to home
+                </a>
                 <h1>Our gallery</h1>
                 <p>Moments from our programmes, outreach and celebrations.</p>
             </div>
@@ -38,29 +42,38 @@
 
         <section class="gallery-page">
             <div class="container">
-                <div class="filters" id="filters" role="group" aria-label="Filter by category"></div>
                 <div class="photo-grid" id="grid"></div>
                 <p class="empty" id="empty" hidden></p>
             </div>
         </section>
     </main>
 
-    <dialog class="viewer" id="viewer" aria-labelledby="v-title">
-        <button class="btn btn-glass viewer-close" id="v-close" aria-label="Close preview">&times;</button>
-        <img id="v-img" alt="">
-        <div class="viewer-info">
-            <h2 id="v-title"></h2>
-            <p class="meta" id="v-meta"></p>
-            <p class="cap" id="v-cap"></p>
-        </div>
-    </dialog>
-
     <footer class="site-footer">
-        <p class="copyright container" style="margin-top:0;border-top:0">&copy; 2026 Miebaka G.E Foundation. All rights reserved.</p>
+        <div class="container footer-grid">
+            <div class="footer-brand">
+                <h2>Miebaka G.E Foundation</h2>
+                <p>Growing Children. Inspiring Dreams. Building Futures.</p>
+            </div>
+            <nav class="footer_nav" aria-label="Footer">
+                <ul>
+                    <li><a href="index.html">Home</a></li>
+                    <li><a href="gallery.html">Gallery</a></li>
+                    <li><a href="index.html#programmes">Programmes</a></li>
+                </ul>
+            </nav>
+            <div class="footer-social">
+                <h2>Follow us</h2>
+                <a href="#">Facebook</a>
+                <a href="#">Instagram</a>
+                <a href="#">LinkedIn</a>
+            </div>
+        </div>
+        <p class="copyright container">&copy; 2026 Miebaka G.E Foundation. All rights reserved.</p>
     </footer>
 
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
     <script src="supabase-config.js"></script>
+    <script src="photo-viewer.js"></script>
     <script src="gallery.js"></script>
 </body>
 </html>

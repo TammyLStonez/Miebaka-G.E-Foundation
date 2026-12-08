@@ -1,121 +1,364 @@
 const $ = (id) => document.getElementById(id);
-let editing = null;
-let rows = [];
+const BUCKET = 'gallery';
+const CHECK_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>';
 
-const say = (el, text, err = false) => { el.textContent = text; el.classList.toggle('is-error', err); };
-const show = (signedIn) => { $('login').hidden = signedIn; $('dash').hidden = !signedIn; };
+let photos = [];
+let selecting = false;
+let ready = false;
+let adminEmail = ADMIN_EMAIL;
+const picked = new Set();      // ids of selected photos
+const tiles = new Map();       // id -> tile element
+let dayButtons = [];           // [{ btn, list }]
 
-$('login-form').addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const { error } = await db.auth.signInWithPassword({ email: $('email').value.trim(), password: $('password').value });
-    if (error) return say($('login-msg'), 'Wrong email or password. Try again.', true);
-    start();
-});
-$('signout').addEventListener('click', async () => { await db.auth.signOut(); location.replace(HOME_URL); });
+/* ---------- small helpers ---------- */
 
-$('pick').addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('file').click(); } });
-$('file').addEventListener('change', () => {
-    const f = $('file').files[0];
-    $('picked').textContent = f ? f.name : '';
-    $('thumb').style.display = f ? 'block' : 'none';
-    if (f) $('thumb').src = URL.createObjectURL(f);
-});
-
-const resetForm = () => {
-    editing = null;
-    $('photo-form').reset();
-    $('thumb').style.display = 'none'; $('picked').textContent = '';
-    $('date').value = new Date().toISOString().slice(0, 10);
-    $('form-title').textContent = 'Add a photo';
-    $('save').textContent = 'Publish photo';
-    $('cancel').hidden = true;
-    $('pick').textContent = 'Upload your picture';
+let toastTimer;
+const toast = (text, err = false) => {
+    const el = $('toast');
+    el.textContent = text;
+    el.classList.toggle('is-error', err);
+    el.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove('show'), 3200);
 };
-$('cancel').addEventListener('click', resetForm);
 
-const load = async () => {
-    const { data, error } = await db.from('photos').select('*').order('created_at', { ascending: false });
-    if (error) return say($('msg'), 'Could not load photos. Refresh and try again.', true);
-    rows = data;
-    $('cats').replaceChildren(...[...new Set(rows.map((r) => r.category))].map((c) => { const o = document.createElement('option'); o.value = c; return o; }));
-    const list = $('manage');
-    list.replaceChildren();
-    if (!rows.length) { const p = document.createElement('p'); p.textContent = 'No photos yet. Use the big button above to add your first one.'; list.append(p); return; }
-    rows.forEach((r) => {
-        const item = document.createElement('div'); item.className = 'item';
-        const img = document.createElement('img'); img.src = r.image_url; img.alt = r.title;
-        const info = document.createElement('div');
-        const t = document.createElement('strong'); t.textContent = r.title;
-        const s = document.createElement('small'); s.textContent = `${r.category} \u2022 ${fmtDate(r.taken_on)}`;
-        info.append(t, s);
-        const acts = document.createElement('div'); acts.className = 'item-actions';
-        const ed = document.createElement('button'); ed.className = 'btn btn-glass'; ed.type = 'button'; ed.textContent = 'Edit';
-        ed.addEventListener('click', () => startEdit(r));
-        const del = document.createElement('button'); del.className = 'btn btn-glass btn-danger'; del.type = 'button'; del.textContent = 'Remove';
-        del.addEventListener('click', () => remove(r));
-        acts.append(ed, del);
-        item.append(img, info, acts);
-        list.append(item);
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+
+const dayKey = (d) => {
+    const x = new Date(d);
+    return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`;
+};
+const dayLabel = (key) => {
+    const [y, m, d] = key.split('-').map(Number);
+    const date = new Date(y, m - 1, d);
+    const today = new Date(); today.setHours(0, 0, 0, 0);
+    const diff = Math.round((today - date) / 86400000);
+    if (diff === 0) return 'Today';
+    if (diff === 1) return 'Yesterday';
+    return date.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+};
+
+/* ---------- gallery grouped by upload date ---------- */
+
+const makeTile = (p) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'photo';
+    b.setAttribute('aria-label', 'Open photo');
+
+    const img = document.createElement('img');
+    img.src = p.image_url; img.alt = p.title || 'Foundation photo'; img.loading = 'lazy'; img.draggable = false;
+    const check = document.createElement('span');
+    check.className = 'check'; check.innerHTML = CHECK_SVG; check.setAttribute('aria-hidden', 'true');
+    b.append(img, check);
+
+    // tap and hold turns on multiselect
+    let timer, sx = 0, sy = 0, held = false;
+    const cancel = () => clearTimeout(timer);
+    b.addEventListener('pointerdown', (e) => {
+        if (e.button) return;
+        held = false; sx = e.clientX; sy = e.clientY;
+        timer = setTimeout(() => {
+            if (selecting) return;
+            held = true;
+            if (navigator.vibrate) navigator.vibrate(15);
+            selecting = true;
+            picked.add(p.id);
+            refresh();
+        }, 450);
+    });
+    b.addEventListener('pointermove', (e) => { if (Math.hypot(e.clientX - sx, e.clientY - sy) > 10) cancel(); });
+    ['pointerup', 'pointerleave', 'pointercancel'].forEach((t) => b.addEventListener(t, cancel));
+    b.addEventListener('contextmenu', (e) => e.preventDefault());
+    b.addEventListener('click', () => {
+        if (held) { held = false; return; }
+        if (selecting) toggle(p.id);
+        else openPhoto(p.image_url, p.title || 'Foundation photo');
+    });
+    return b;
+};
+
+const render = () => {
+    const root = $('sections');
+    root.replaceChildren();
+    tiles.clear();
+    dayButtons = [];
+    $('empty').hidden = photos.length > 0;
+
+    const groups = new Map();
+    photos.forEach((p) => {
+        const k = dayKey(p.created_at);
+        if (!groups.has(k)) groups.set(k, []);
+        groups.get(k).push(p);
+    });
+
+    groups.forEach((list, key) => {
+        const sec = document.createElement('section');
+        sec.className = 'day';
+
+        const head = document.createElement('div');
+        head.className = 'day-head';
+        const h = document.createElement('h2'); h.textContent = dayLabel(key);
+        const count = document.createElement('span'); count.className = 'day-count'; count.textContent = plural(list.length, 'photo');
+        const all = document.createElement('button'); all.type = 'button'; all.className = 'day-select'; all.hidden = true;
+        all.addEventListener('click', () => {
+            const every = list.every((p) => picked.has(p.id));
+            list.forEach((p) => (every ? picked.delete(p.id) : picked.add(p.id)));
+            refresh();
+        });
+        head.append(h, count, all);
+        dayButtons.push({ btn: all, list });
+
+        const grid = document.createElement('div');
+        grid.className = 'photo-grid';
+        list.forEach((p) => { const t = makeTile(p); tiles.set(p.id, t); grid.append(t); });
+
+        sec.append(head, grid);
+        root.append(sec);
     });
 };
 
-const startEdit = (r) => {
-    editing = r;
-    $('title').value = r.title; $('caption').value = r.caption || ''; $('category').value = r.category; $('date').value = r.taken_on;
-    $('thumb').src = r.image_url; $('thumb').style.display = 'block';
-    $('picked').textContent = 'Keeping current picture. Pick a new one only to replace it.';
-    $('form-title').textContent = 'Edit photo';
-    $('save').textContent = 'Save changes';
-    $('cancel').hidden = false;
-    $('pick').textContent = 'Replace picture';
-    $('photo-form').scrollIntoView({ behavior: 'smooth' });
+const refresh = () => {
+    document.body.classList.toggle('selecting', selecting);
+    tiles.forEach((el, id) => {
+        const on = picked.has(id);
+        el.classList.toggle('is-selected', on);
+        if (selecting) el.setAttribute('aria-pressed', String(on)); else el.removeAttribute('aria-pressed');
+    });
+    dayButtons.forEach(({ btn, list }) => {
+        btn.hidden = !selecting;
+        btn.textContent = list.every((p) => picked.has(p.id)) ? 'Clear' : 'Select all';
+    });
+    $('bar-default').hidden = selecting;
+    $('bar-select').hidden = !selecting;
+    $('acts-default').hidden = selecting;
+    $('acts-select').hidden = !selecting;
+    $('sel-count').textContent = picked.size ? `${picked.size} selected` : 'Select photos';
+    $('trash-btn').disabled = picked.size === 0;
+    $('sel-all').textContent = photos.length && picked.size === photos.length ? 'Clear' : 'Select all';
+    $('fab').hidden = selecting || !ready;
 };
 
-const remove = async (r) => {
-    if (!confirm(`Remove "${r.title}" from the gallery?`)) return;
-    await db.storage.from('gallery').remove([r.path]);
-    const { error } = await db.from('photos').delete().eq('id', r.id);
-    say($('msg'), error ? 'Could not remove the photo. Try again.' : 'Photo removed.', !!error);
-    if (editing && editing.id === r.id) resetForm();
-    load();
+const toggle = (id) => { picked.has(id) ? picked.delete(id) : picked.add(id); refresh(); };
+const exitSelect = () => { selecting = false; picked.clear(); refresh(); };
+
+const load = async () => {
+    const { data, error } = await db.from('photos').select('id,title,image_url,path,created_at').order('created_at', { ascending: false });
+    if (error) { toast('Could not load photos. Refresh and try again.', true); return; }
+    photos = data;
+    [...picked].forEach((id) => { if (!photos.some((p) => p.id === id)) picked.delete(id); });
+    render();
+    refresh();
 };
 
-const upload = async (file) => {
-    const ext = (file.name.split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '');
-    const path = `${crypto.randomUUID()}.${ext}`;
-    const { error } = await db.storage.from('gallery').upload(path, file, { contentType: file.type, cacheControl: '31536000' });
-    if (error) throw error;
-    return { path, image_url: db.storage.from('gallery').getPublicUrl(path).data.publicUrl };
+/* ---------- header menu ---------- */
+
+const menu = $('menu'), menuBtn = $('menu-btn');
+const setMenu = (open) => { menu.hidden = !open; menuBtn.setAttribute('aria-expanded', String(open)); };
+menuBtn.addEventListener('click', (e) => { e.stopPropagation(); setMenu(menu.hidden); });
+document.addEventListener('click', (e) => { if (!menu.hidden && !menu.contains(e.target)) setMenu(false); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') setMenu(false); });
+$('m-select').addEventListener('click', () => { setMenu(false); selecting = true; refresh(); });
+$('m-add').addEventListener('click', () => { setMenu(false); openUpload(); });
+$('m-out').addEventListener('click', async () => { await db.auth.signOut(); location.replace(HOME_URL); });
+
+$('sel-exit').addEventListener('click', exitSelect);
+$('sel-all').addEventListener('click', () => {
+    if (photos.length && picked.size === photos.length) picked.clear();
+    else photos.forEach((p) => picked.add(p.id));
+    refresh();
+});
+$('fab').addEventListener('click', openUpload);
+
+/* ---------- upload dialog ---------- */
+
+const up = $('upload');
+const fileInput = $('file');
+const VIEWS = ['v-pick', 'v-review', 'v-progress', 'v-done'];
+const STAGES = ['Getting your images ready', 'Polishing images', 'Refining edges', 'Uploading', 'Finishing'];
+let queue = [];     // { key, file, url }
+let busy = false;
+
+const showView = (id) => VIEWS.forEach((v) => { $(v).hidden = v !== id; });
+const fileKey = (f) => `${f.name}|${f.size}|${f.lastModified}`;
+const setNote = (text) => { $('pick-note').textContent = text; $('review-note').textContent = text; };
+const clearQueue = () => { queue.forEach((q) => URL.revokeObjectURL(q.url)); queue = []; };
+
+const renderQueue = () => {
+    if (!queue.length) { showView('v-pick'); return; }
+    showView('v-review');
+    $('review-title').textContent = `${plural(queue.length, 'photo')} ready`;
+    const wrap = $('thumbs');
+    wrap.replaceChildren();
+    queue.forEach((q) => {
+        const cell = document.createElement('div'); cell.className = 'thumb';
+        const img = document.createElement('img'); img.src = q.url; img.alt = q.file.name;
+        const rm = document.createElement('button');
+        rm.type = 'button'; rm.className = 'thumb-remove'; rm.setAttribute('aria-label', `Remove ${q.file.name}`); rm.innerHTML = '&times;';
+        rm.addEventListener('click', () => {
+            URL.revokeObjectURL(q.url);
+            queue = queue.filter((x) => x !== q);
+            setNote('');
+            renderQueue();
+        });
+        cell.append(img, rm);
+        wrap.append(cell);
+    });
 };
 
-$('photo-form').addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const file = $('file').files[0];
-    if (!editing && !file) return say($('msg'), 'Pick a picture first with the big button.', true);
-    $('save').disabled = true; say($('msg'), 'Saving\u2026');
-    try {
-        const fields = { title: $('title').value.trim(), caption: $('caption').value.trim(), category: $('category').value.trim() || 'General', taken_on: $('date').value };
-        if (editing) {
-            let extra = {};
-            if (file) { extra = await upload(file); await db.storage.from('gallery').remove([editing.path]); }
-            const { error } = await db.from('photos').update({ ...fields, ...extra }).eq('id', editing.id);
-            if (error) throw error;
-        } else {
-            const up = await upload(file);
-            const { error } = await db.from('photos').insert({ ...fields, ...up });
-            if (error) { await db.storage.from('gallery').remove([up.path]); throw error; }
-        }
-        const wasEdit = !!editing;
-        resetForm(); await load();
-        say($('msg'), wasEdit ? 'Changes saved.' : 'Photo published.');
-    } catch (err) {
-        say($('msg'), 'Something went wrong while saving. Check your connection and try again.', true);
-    }
-    $('save').disabled = false;
+function openUpload() {
+    clearQueue(); setNote('');
+    $('up-close').hidden = false;
+    renderQueue();
+    up.showModal();
+}
+
+$('pick-btn').addEventListener('click', () => fileInput.click());
+$('add-more').addEventListener('click', () => fileInput.click());
+
+fileInput.addEventListener('change', () => {
+    const have = new Set(queue.map((q) => q.key));
+    let dupes = 0, notImages = 0;
+    [...fileInput.files].forEach((f) => {
+        if (!f.type.startsWith('image/')) { notImages++; return; }
+        const key = fileKey(f);
+        if (have.has(key)) { dupes++; return; }
+        have.add(key);
+        queue.push({ key, file: f, url: URL.createObjectURL(f) });
+    });
+    fileInput.value = '';
+    const notes = [];
+    if (dupes) notes.push(`${plural(dupes, 'duplicate')} skipped`);
+    if (notImages) notes.push(`${plural(notImages, 'file')} skipped (not an image)`);
+    setNote(notes.join('. '));
+    renderQueue();
 });
 
-const start = async () => { show(true); resetForm(); load(); };
+up.addEventListener('cancel', (e) => { if (busy) e.preventDefault(); });
+up.addEventListener('close', () => { if (!busy) clearQueue(); });
+$('up-close').addEventListener('click', () => up.close());
+$('finish').addEventListener('click', () => up.close());
+$('more').addEventListener('click', () => { setNote(''); renderQueue(); });
+
+const setStage = (i) => {
+    const el = $('stage');
+    el.textContent = STAGES[i];
+    el.classList.remove('swap'); void el.offsetWidth; el.classList.add('swap');
+};
+const setProgress = (pct) => {
+    $('meter-fill').style.width = `${pct}%`;
+    $('pct').textContent = `${Math.round(pct)}%`;
+    $('meter').setAttribute('aria-valuenow', String(Math.round(pct)));
+};
+
+const uploadOne = async (file) => {
+    const dot = file.name.lastIndexOf('.');
+    const ext = (dot > -1 ? file.name.slice(dot + 1) : 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '') || 'jpg';
+    const path = `${crypto.randomUUID()}.${ext}`;
+    const { error } = await db.storage.from(BUCKET).upload(path, file, { contentType: file.type, cacheControl: '31536000' });
+    if (error) throw error;
+    const image_url = db.storage.from(BUCKET).getPublicUrl(path).data.publicUrl;
+    const { error: rowError } = await db.from('photos').insert({ title: '', caption: '', category: 'General', taken_on: dayKey(new Date()), path, image_url });
+    if (rowError) { await db.storage.from(BUCKET).remove([path]); throw rowError; }
+};
+
+$('start-upload').addEventListener('click', async () => {
+    if (busy || !queue.length) return;
+    busy = true;
+    const batch = [...queue];
+    const failed = [];
+
+    $('up-close').hidden = true;
+    showView('v-progress');
+    setProgress(4);
+    let stage = 0; setStage(0);
+    const ticker = setInterval(() => { if (stage < 3) setStage(++stage); }, 1300);
+
+    for (let i = 0; i < batch.length; i++) {
+        setProgress(4 + 92 * ((i + 0.5) / batch.length));
+        try { await uploadOne(batch[i].file); } catch (e) { failed.push(batch[i]); }
+        setProgress(4 + 92 * ((i + 1) / batch.length));
+    }
+
+    clearInterval(ticker);
+    while (stage < 3) { setStage(++stage); await sleep(800); }   // let every stage be seen
+    setStage(4);
+    await load();
+    await sleep(900);
+    setProgress(100);
+    await sleep(500);
+
+    batch.filter((b) => !failed.includes(b)).forEach((b) => URL.revokeObjectURL(b.url));
+    queue = failed;
+    const ok = batch.length - failed.length;
+
+    if (!failed.length) {
+        $('done-title').textContent = 'Upload complete';
+        $('done-sub').textContent = `${plural(ok, 'photo')} added to the gallery.`;
+    } else if (ok) {
+        $('done-title').textContent = 'Some photos did not upload';
+        $('done-sub').textContent = `${plural(ok, 'photo')} added. ${failed.length} failed and ${failed.length === 1 ? 'is' : 'are'} still in your list. Choose Upload More to try again.`;
+    } else {
+        $('done-title').textContent = 'Upload failed';
+        $('done-sub').textContent = 'Nothing was uploaded. Check your connection, then choose Upload More to try again.';
+    }
+    showView('v-done');
+    $('up-close').hidden = false;
+    busy = false;
+});
+
+/* ---------- delete: confirm, then admin password ---------- */
+
+const cf = $('confirm');
+const cfStep = (n) => { $('cf-1').hidden = n !== 1; $('cf-2').hidden = n !== 2; };
+
+$('trash-btn').addEventListener('click', () => {
+    if (!picked.size) return;
+    $('cf-title').textContent = `Delete ${plural(picked.size, 'photo')}?`;
+    $('cf-pw').value = ''; $('cf-msg').textContent = ''; $('cf-go').disabled = false;
+    cfStep(1);
+    cf.showModal();
+});
+cf.querySelectorAll('.cf-cancel').forEach((b) => b.addEventListener('click', () => cf.close()));
+$('cf-yes').addEventListener('click', () => { cfStep(2); $('cf-pw').focus(); });
+
+$('cf-2').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const pw = $('cf-pw').value;
+    const msg = $('cf-msg'), go = $('cf-go');
+    if (!pw) { msg.textContent = 'Enter the admin password.'; return; }
+
+    go.disabled = true; msg.textContent = 'Checking\u2026';
+    const { error: authError } = await db.auth.signInWithPassword({ email: adminEmail, password: pw });
+    if (authError) { msg.textContent = 'Wrong password. Nothing was deleted.'; $('cf-pw').select(); go.disabled = false; return; }
+
+    msg.textContent = 'Deleting\u2026';
+    const chosen = photos.filter((p) => picked.has(p.id));
+    const { data: gone, error } = await db.from('photos').delete().in('id', chosen.map((p) => p.id)).select('id');
+    if (error || !gone || !gone.length) {
+        msg.textContent = 'Could not delete the photos. Try again.';
+        go.disabled = false;
+        return;
+    }
+    const goneIds = new Set(gone.map((r) => r.id));
+    await db.storage.from(BUCKET).remove(chosen.filter((p) => goneIds.has(p.id)).map((p) => p.path));
+
+    cf.close();
+    exitSelect();
+    await load();
+    if (goneIds.size < chosen.length) toast(`${goneIds.size} of ${chosen.length} photos deleted. Some could not be removed.`, true);
+    else toast(`${plural(goneIds.size, 'photo')} deleted.`);
+});
+
+/* ---------- start ---------- */
+
 (async () => {
     const { data } = await db.auth.getSession();
-    data.session ? start() : location.replace(HOME_URL);
+    if (!data.session) { location.replace(HOME_URL); return; }
+    adminEmail = data.session.user.email || ADMIN_EMAIL;
+    ready = true;
+    $('app').hidden = false;
+    refresh();
+    load();
 })();
