@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="robots" content="noindex, nofollow">
+    <title>Gallery admin | Miebaka G.E Foundation</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Figtree:wght@400..700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="gallery.css">
+</head>
+<body>
+    <header class="site-header">
+        <a class="brand" href="index.html">
+            <img src="assets/IMG-20261202-WA0001.jpg" alt="Miebaka G.E Foundation logo">
+            <span>Miebaka G.E Foundation</span>
+        </a>
+        <nav class="site-nav"><a class="btn btn-glass btn-sm" href="gallery.html">View gallery</a></nav>
+    </header>
+
+    <main class="admin">
+        <div class="orbs" aria-hidden="true"><span class="orb orb--gold hero-orb-1"></span><span class="orb orb--blue hero-orb-2"></span></div>
+        <div class="container">
+            <section id="login" hidden>
+                <h1>Admin sign in</h1>
+                <form class="panel" id="login-form">
+                    <div class="field"><label for="email">Email</label><input id="email" type="email" autocomplete="email" required></div>
+                    <div class="field"><label for="password">Password</label><input id="password" type="password" autocomplete="current-password" required></div>
+                    <button class="btn btn-gold" type="submit">Sign in</button>
+                    <p class="msg" id="login-msg" role="status"></p>
+                </form>
+            </section>
+
+            <section id="dash" hidden>
+                <h1>Gallery admin</h1>
+                <form class="panel" id="photo-form">
+                    <h2 id="form-title">Add a photo</h2>
+                    <input type="file" id="file" accept="image/*">
+                    <label class="btn btn-gold btn-huge" for="file" id="pick" tabindex="0" role="button">Upload your picture</label>
+                    <p class="picked" id="picked"></p>
+                    <img class="preview-thumb" id="thumb" alt="Selected photo preview">
+                    <div class="field" style="margin-top:1rem"><label for="title">Title</label><input id="title" required maxlength="80"></div>
+                    <div class="field"><label for="caption">Caption</label><textarea id="caption" rows="3" maxlength="400"></textarea></div>
+                    <div class="row">
+                        <div class="field"><label for="category">Category</label><input id="category" list="cats" value="General" required maxlength="30"><datalist id="cats"></datalist></div>
+                        <div class="field"><label for="date">Date</label><input id="date" type="date" required></div>
+                    </div>
+                    <div class="form-actions">
+                        <button class="btn btn-gold" type="submit" id="save">Publish photo</button>
+                        <button class="btn btn-glass" type="button" id="cancel" hidden>Cancel edit</button>
+                        <button class="btn btn-glass" type="button" id="signout">Sign out</button>
+                    </div>
+                    <p class="msg" id="msg" role="status"></p>
+                </form>
+
+                <div class="panel">
+                    <h2>Your photos</h2>
+                    <div class="manage" id="manage"></div>
+                </div>
+            </section>
+        </div>
+    </main>
+
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+    <script src="supabase-config.js"></script>
+    <script src="admin.js"></script>
+</body>
+</html>

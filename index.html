@@ -10,6 +10,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Figtree:wght@400..700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="gallery.css">
 </head>
 <body>
     <header class="site-header" id="top">
@@ -21,7 +22,7 @@
             <ul>
                 <li><a href="#about">About</a></li>
                 <li><a href="#programmes">Programmes</a></li>
-                <li><a href="#gallery">Gallery</a></li>
+                <li><a href="gallery.html">Gallery</a></li>
             </ul>
             <a class="btn btn-gold btn-sm" href="#join">Subscribe</a>
         </nav>
@@ -121,6 +122,8 @@
                         <img src="assets/IMG-20261202-WA0000.jpg" alt="Miebaka G.E Foundation at work with children" loading="lazy">
                     </figure>
                 </div>
+                <div class="photo-grid" id="latest" hidden></div>
+                <div class="gallery-more"><a class="btn" href="gallery.html">View full gallery</a></div>
             </div>
         </section>
 
@@ -168,6 +171,10 @@
         <p class="copyright container">&copy; 2026 Miebaka G.E Foundation. All rights reserved.</p>
     </footer>
 
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+    <script src="supabase-config.js"></script>
+    <script src="home-gallery.js"></script>
+    <script src="pin-gate.js"></script>
     <script src="index.js" defer></script>
 </body>
 </html>

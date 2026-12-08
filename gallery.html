@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gallery | Miebaka G.E Foundation</title>
+    <meta name="description" content="Moments from Miebaka G.E Foundation programmes, outreach and celebrations.">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Figtree:wght@400..700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="gallery.css">
+</head>
+<body>
+    <header class="site-header scrolled" id="top">
+        <a class="brand" href="index.html">
+            <img src="assets/IMG-20261202-WA0001.jpg" alt="Miebaka G.E Foundation logo">
+            <span>Miebaka G.E Foundation</span>
+        </a>
+        <nav class="site-nav" aria-label="Main">
+            <ul>
+                <li><a href="index.html#about">About</a></li>
+                <li><a href="index.html#programmes">Programmes</a></li>
+                <li><a href="gallery.html" aria-current="page">Gallery</a></li>
+            </ul>
+            <a class="btn btn-gold btn-sm" href="index.html#join">Subscribe</a>
+        </nav>
+    </header>
+
+    <main>
+        <section class="page-top">
+            <div class="orbs" aria-hidden="true"><span class="orb orb--gold hero-orb-1"></span></div>
+            <div class="container">
+                <h1>Our gallery</h1>
+                <p>Moments from our programmes, outreach and celebrations.</p>
+            </div>
+        </section>
+
+        <section class="gallery-page">
+            <div class="container">
+                <div class="filters" id="filters" role="group" aria-label="Filter by category"></div>
+                <div class="photo-grid" id="grid"></div>
+                <p class="empty" id="empty" hidden></p>
+            </div>
+        </section>
+    </main>
+
+    <dialog class="viewer" id="viewer" aria-labelledby="v-title">
+        <button class="btn btn-glass viewer-close" id="v-close" aria-label="Close preview">&times;</button>
+        <img id="v-img" alt="">
+        <div class="viewer-info">
+            <h2 id="v-title"></h2>
+            <p class="meta" id="v-meta"></p>
+            <p class="cap" id="v-cap"></p>
+        </div>
+    </dialog>
+
+    <footer class="site-footer">
+        <p class="copyright container" style="margin-top:0;border-top:0">&copy; 2026 Miebaka G.E Foundation. All rights reserved.</p>
+    </footer>
+
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+    <script src="supabase-config.js"></script>
+    <script src="gallery.js"></script>
+</body>
+</html>
