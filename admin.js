@@ -1,6 +1,7 @@
 const $ = (id) => document.getElementById(id);
 const BUCKET = 'gallery';
 const CHECK_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>';
+const WARN_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6v8"/><path d="M12 18.2h.01"/></svg>';
 
 let photos = [];
 let selecting = false;
@@ -24,6 +25,27 @@ const toast = (text, err = false) => {
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+
+// Turns a Supabase/network error into a plain-English reason
+const explainError = (e) => {
+    const raw = String((e && (e.message || e.error_description)) || e || '').trim();
+    const msg = raw.toLowerCase();
+    const status = Number(e && (e.statusCode || e.status)) || 0;
+
+    if (status === 403 || msg.includes('row-level security') || msg.includes('permission denied') || msg.includes('not authorized'))
+        return 'The server refused permission. The Supabase access rules need fixing.';
+    if (msg.includes('jwt') || msg.includes('expired') || status === 401)
+        return 'Your admin session has expired. Sign out, then triple-tap the logo to sign in again.';
+    if (msg.includes('bucket not found') || status === 404)
+        return `The "${BUCKET}" storage bucket was not found in Supabase.`;
+    if (status === 413 || msg.includes('too large') || msg.includes('exceeded the maximum'))
+        return 'A photo is larger than the storage limit allows.';
+    if (msg.includes('column'))
+        return 'The photos table is missing a column the site expects.';
+    if (msg.includes('failed to fetch') || msg.includes('networkerror') || msg.includes('load failed'))
+        return 'Could not reach the server. Check your connection.';
+    return raw ? `Technical detail: ${raw}` : 'Something unexpected went wrong.';
+};
 
 const dayKey = (d) => {
     const x = new Date(d);
@@ -145,7 +167,11 @@ const exitSelect = () => { selecting = false; picked.clear(); refresh(); };
 
 const load = async () => {
     const { data, error } = await db.from('photos').select('id,title,image_url,path,created_at').order('created_at', { ascending: false });
-    if (error) { toast('Could not load photos. Refresh and try again.', true); return; }
+    if (error) {
+        console.error('Could not load photos:', error);
+        toast(`Could not load photos. ${explainError(error)}`, true);
+        return;
+    }
     photos = data;
     [...picked].forEach((id) => { if (!photos.some((p) => p.id === id)) picked.delete(id); });
     render();
@@ -184,6 +210,15 @@ const showView = (id) => VIEWS.forEach((v) => { $(v).hidden = v !== id; });
 const fileKey = (f) => `${f.name}|${f.size}|${f.lastModified}`;
 const setNote = (text) => { $('pick-note').textContent = text; $('review-note').textContent = text; };
 const clearQueue = () => { queue.forEach((q) => URL.revokeObjectURL(q.url)); queue = []; };
+
+// green tick for success, red exclamation mark when something failed
+const setBadge = (good) => {
+    const badge = document.querySelector('.done-badge');
+    badge.innerHTML = good ? CHECK_SVG : WARN_SVG;
+    badge.style.color = good ? '' : '#fff';
+    badge.style.background = good ? '' : 'var(--danger)';
+    badge.style.boxShadow = good ? '' : '0 0 0 10px hsl(2 78% 52% / .22)';
+};
 
 const renderQueue = () => {
     if (!queue.length) { showView('v-pick'); return; }
@@ -268,6 +303,7 @@ $('start-upload').addEventListener('click', async () => {
     busy = true;
     const batch = [...queue];
     const failed = [];
+    const reasons = new Set();   // plain-English reasons, shown if anything fails
 
     $('up-close').hidden = true;
     showView('v-progress');
@@ -277,7 +313,13 @@ $('start-upload').addEventListener('click', async () => {
 
     for (let i = 0; i < batch.length; i++) {
         setProgress(4 + 92 * ((i + 0.5) / batch.length));
-        try { await uploadOne(batch[i].file); } catch (e) { failed.push(batch[i]); }
+        try {
+            await uploadOne(batch[i].file);
+        } catch (e) {
+            console.error('Upload failed for', batch[i].file.name, e);
+            failed.push(batch[i]);
+            reasons.add(explainError(e));
+        }
         setProgress(4 + 92 * ((i + 1) / batch.length));
     }
 
@@ -292,16 +334,18 @@ $('start-upload').addEventListener('click', async () => {
     batch.filter((b) => !failed.includes(b)).forEach((b) => URL.revokeObjectURL(b.url));
     queue = failed;
     const ok = batch.length - failed.length;
+    const why = [...reasons].join(' ');
 
+    setBadge(!failed.length);
     if (!failed.length) {
         $('done-title').textContent = 'Upload complete';
         $('done-sub').textContent = `${plural(ok, 'photo')} added to the gallery.`;
     } else if (ok) {
         $('done-title').textContent = 'Some photos did not upload';
-        $('done-sub').textContent = `${plural(ok, 'photo')} added. ${failed.length} failed and ${failed.length === 1 ? 'is' : 'are'} still in your list. Choose Upload More to try again.`;
+        $('done-sub').textContent = `${plural(ok, 'photo')} added. ${failed.length} failed and ${failed.length === 1 ? 'is' : 'are'} still in your list. ${why} Choose Upload More to try again.`;
     } else {
         $('done-title').textContent = 'Upload failed';
-        $('done-sub').textContent = 'Nothing was uploaded. Check your connection, then choose Upload More to try again.';
+        $('done-sub').textContent = `Nothing was uploaded. ${why} Choose Upload More to try again.`;
     }
     showView('v-done');
     $('up-close').hidden = false;
@@ -337,12 +381,14 @@ $('cf-2').addEventListener('submit', async (e) => {
     const chosen = photos.filter((p) => picked.has(p.id));
     const { data: gone, error } = await db.from('photos').delete().in('id', chosen.map((p) => p.id)).select('id');
     if (error || !gone || !gone.length) {
-        msg.textContent = 'Could not delete the photos. Try again.';
+        if (error) console.error('Delete failed:', error);
+        msg.textContent = error ? explainError(error) : 'Could not delete the photos. Try again.';
         go.disabled = false;
         return;
     }
     const goneIds = new Set(gone.map((r) => r.id));
-    await db.storage.from(BUCKET).remove(chosen.filter((p) => goneIds.has(p.id)).map((p) => p.path));
+    const { error: removeError } = await db.storage.from(BUCKET).remove(chosen.filter((p) => goneIds.has(p.id)).map((p) => p.path));
+    if (removeError) console.error('Photos removed from the gallery, but files stayed in storage:', removeError);
 
     cf.close();
     exitSelect();
