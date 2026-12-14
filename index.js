@@ -59,32 +59,79 @@ if ('IntersectionObserver' in window) {
     revealItems.forEach((el) => el.classList.add('in'));
 }
 
-// 4. Newsletter form: validate and confirm in place.
-// NOTE: this is front-end only. Connect it to your email service (Mailchimp,
-// Brevo, Formspree, etc.) where marked below so addresses are actually saved.
+// 4. Newsletter form: validate, save to Supabase (table: subscribers), confirm in place.
+// Run subscribers.sql in Supabase once so the table and its access rules exist.
 const form = document.querySelector('.subscribe-form');
 const status = document.querySelector('.form-status');
 
 if (form && status) {
     const field = form.querySelector('input[type="email"]');
+    const button = form.querySelector('button[type="submit"]');
+    const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-    form.addEventListener('submit', (event) => {
+    // Hidden "honeypot" box: people never see it, simple spam bots fill it in.
+    const trap = document.createElement('input');
+    trap.type = 'text';
+    trap.name = 'website';
+    trap.tabIndex = -1;
+    trap.autocomplete = 'off';
+    trap.setAttribute('aria-hidden', 'true');
+    trap.style.cssText = 'position:absolute;left:-9999px;width:1px;height:1px;opacity:0;';
+    form.append(trap);
+
+    const say = (text, isError = false) => {
+        status.textContent = text;
+        status.classList.toggle('is-error', isError);
+    };
+
+    let sending = false;
+
+    form.addEventListener('submit', async (event) => {
         event.preventDefault();
-        const value = field.value.trim();
-        const valid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
+        if (sending) return;
+
+        const value = field.value.trim().toLowerCase();
+        const valid = EMAIL_RE.test(value) && value.length <= 254;
 
         field.setAttribute('aria-invalid', String(!valid));
-        status.classList.toggle('is-error', !valid);
 
         if (!valid) {
-            status.textContent = 'Enter a valid email address, like name@example.com.';
+            say('Enter a valid email address, like name@example.com.', true);
             field.focus();
             return;
         }
 
-        // TODO: send `value` to your email service here.
-        status.textContent = 'You\'re on the list. Watch your inbox for our next update.';
-        form.reset();
+        // A bot filled the hidden box: pretend it worked, save nothing.
+        if (trap.value) {
+            say('You\'re on the list. Watch your inbox for our next update.');
+            form.reset();
+            return;
+        }
+
+        if (typeof db === 'undefined') {
+            say('Sign-up is not available right now. Please try again later.', true);
+            return;
+        }
+
+        sending = true;
+        button.disabled = true;
+        say('Saving\u2026');
+
+        try {
+            const { error } = await db.from('subscribers').insert({ email: value });
+            // 23505 = this address is already on the list, which is fine
+            if (error && error.code !== '23505') throw error;
+            say(error
+                ? 'You\'re already on our list. Thank you!'
+                : 'You\'re on the list. Watch your inbox for our next update.');
+            form.reset();
+        } catch (e) {
+            console.error('Subscribe failed:', e);
+            say('Something went wrong. Please try again in a moment.', true);
+        } finally {
+            sending = false;
+            button.disabled = false;
+        }
     });
 
     field.addEventListener('input', () => {

@@ -1,0 +1,53 @@
+/* Subscribers tab (admin) + unsubscribe page. Loads after style.css and gallery.css. */
+
+/* ---------- Admin tabs ---------- */
+
+.view-tabs { display: inline-flex; gap: .25rem; margin-bottom: 1.5rem; padding: .3rem; border-radius: 999px; background: var(--tint); }
+.view-tabs button { padding: .65rem 1.3rem; border: 0; border-radius: 999px; cursor: pointer; font: 600 .95rem/1 var(--font-body);
+  color: var(--muted); background: transparent; transition: background-color .3s, color .3s, box-shadow .3s; }
+.view-tabs button[aria-selected="true"] { color: var(--brand-blue-deep); background: #fff; box-shadow: 0 4px 14px rgba(15,28,80,.12); }
+.selecting .view-tabs { display: none; }
+
+/* on the Subscribers tab, hide the photo gallery bits */
+.view-subs #sections, .view-subs #empty { display: none !important; }
+
+/* ---------- Subscribers panel ---------- */
+
+.subs-head { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem 1rem; margin-bottom: 1rem; }
+.subs-count { font: 650 1.3rem/1 var(--font-display); color: var(--brand-blue); }
+.subs-tools { display: flex; flex: 1 1 18rem; gap: .6rem; justify-content: flex-end; }
+.subs-search { flex: 1; min-width: 0; max-width: 22rem; padding: .75rem 1.1rem; border-radius: 999px; font: 500 1rem/1 var(--font-body);
+  color: var(--ink); background: #fff; border: 1px solid hsl(216 30% 82%); }
+.subs-search:focus { outline: none; border-color: var(--brand-blue); box-shadow: 0 0 0 4px hsl(212 86% 62% / .25); }
+
+.btn-solid { color: #fff; background: var(--brand-blue); border-color: var(--brand-blue); box-shadow: 0 10px 28px rgba(15,28,80,.22); }
+.btn-solid:disabled { opacity: .45; cursor: not-allowed; transform: none; }
+
+.subs-state { min-height: 1.4em; margin-bottom: .5rem; color: var(--muted); font-weight: 600; }
+.subs-list { display: grid; gap: .5rem; }
+.sub-row { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: .85rem 1rem .85rem 1.2rem;
+  border-radius: 18px; background: #fff; box-shadow: 0 6px 20px rgba(15,28,80,.06); }
+.sub-who { display: grid; min-width: 0; }
+.sub-email { overflow: hidden; text-overflow: ellipsis; font-weight: 600; color: var(--ink); }
+.sub-date { font-size: .85rem; color: var(--muted); }
+.sub-del { flex: none; width: 2.4rem; height: 2.4rem; }
+.sub-del svg { width: 1.1rem; height: 1.1rem; }
+.subs-more { display: flex; margin: 1.25rem auto 0; }
+
+@media (max-width: 560px) {
+  .subs-tools { flex-direction: column; justify-content: stretch; }
+  .subs-search { max-width: none; }
+}
+
+/* ---------- Unsubscribe page ---------- */
+
+.unsub-page { position: relative; display: grid; place-items: center; min-height: 100svh; padding: 7rem 0 3rem;
+  color: #fff; background: var(--brand-blue-deep); overflow: hidden; }
+.unsub-page .container { position: relative; z-index: 1; }
+.unsub-card { max-width: 32rem; margin-inline: auto; text-align: center; }
+.unsub-card h1 { margin-bottom: .9rem; font-size: clamp(1.9rem, 4vw, 2.6rem); font-weight: 650; color: var(--highlight-gold); }
+.unsub-card p { color: rgba(255,255,255,.85); }
+.unsub-card .u-msg { min-height: 1.5em; margin: .9rem 0 1rem; font-weight: 600; color: var(--highlight-gold); }
+.unsub-card .btn:disabled { opacity: .6; cursor: wait; transform: none; }
+.u-home { display: block; width: fit-content; margin: 1.4rem auto 0; font-weight: 600; color: rgba(255,255,255,.8); }
+.u-home:hover { color: var(--highlight-gold); }

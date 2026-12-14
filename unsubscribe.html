@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="robots" content="noindex, nofollow">
+    <title>Unsubscribe | Miebaka G.E Foundation</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Figtree:wght@400..700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="gallery.css">
+    <link rel="stylesheet" href="subscribers.css">
+</head>
+<body>
+    <header class="site-header scrolled" id="top">
+        <a class="brand" href="index.html">
+            <img src="assets/favicon_512x512.png" alt="Miebaka G.E Foundation logo">
+            <span>Miebaka G.E Foundation</span>
+        </a>
+        <nav class="site-nav" aria-label="Main">
+            <a class="btn btn-gold btn-sm" href="index.html">Back to site</a>
+        </nav>
+    </header>
+
+    <main class="unsub-page">
+        <div class="orbs" aria-hidden="true"><span class="orb orb--gold hero-orb-1"></span></div>
+        <div class="container">
+            <div class="panel unsub-card">
+                <h1 id="u-title">Unsubscribe</h1>
+                <p id="u-text">Leaving our newsletter list? We're sorry to see you go. Tap the button below to confirm.</p>
+                <p class="u-msg" id="u-msg" role="status" aria-live="polite"></p>
+                <button class="btn btn-gold" id="u-go" type="button">Unsubscribe me</button>
+                <a class="u-home" href="index.html">Back to the website</a>
+            </div>
+        </div>
+    </main>
+
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+    <script src="supabase-config.js"></script>
+    <script>
+    (() => {
+        const $ = (id) => document.getElementById(id);
+        const token = new URLSearchParams(location.search).get('t') || '';
+        const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+        const go = $('u-go');
+
+        const finish = (title, text) => {
+            $('u-title').textContent = title;
+            $('u-text').textContent = text;
+            $('u-msg').textContent = '';
+            go.hidden = true;
+        };
+
+        // Needs a deliberate tap: email scanners that "preview" links can't unsubscribe anyone by accident.
+        if (!UUID.test(token)) {
+            finish('Link not valid', 'This unsubscribe link looks incomplete. Please use the link from the email we sent you.');
+            return;
+        }
+
+        go.addEventListener('click', async () => {
+            go.disabled = true;
+            $('u-msg').textContent = 'Working\u2026';
+            try {
+                const { data, error } = await db.rpc('unsubscribe', { p_token: token });
+                if (error) throw error;
+                if (data) finish('You\'re unsubscribed', 'You will not receive our newsletter any more. Thank you for being part of the journey.');
+                else finish('Already unsubscribed', 'This address is no longer on our list, so there is nothing more to do.');
+            } catch (e) {
+                console.error('Unsubscribe failed:', e);
+                $('u-msg').textContent = 'Something went wrong. Please try again in a moment.';
+                go.disabled = false;
+            }
+        });
+    })();
+    </script>
+</body>
+</html>
